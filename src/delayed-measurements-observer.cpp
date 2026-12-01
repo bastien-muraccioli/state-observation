@@ -22,7 +22,7 @@ DelayedMeasurementObserver::DelayedMeasurementObserver(double dt,
 
 void DelayedMeasurementObserver::initEstimator(const Vector & x)
 {
-  xBuffer_.push_front(IndexedVector(x, 0));
+  setState(x, 0);
 }
 
 TimeIndex DelayedMeasurementObserver::getAsynchronousFirstIndex()
@@ -111,7 +111,7 @@ TimeIndex DelayedMeasurementObserver::getCurrentTime() const
 
 bool DelayedMeasurementObserver::stateIsSet() const
 {
-  return xBuffer_.front().isSet();
+  return !xBuffer_.empty() && xBuffer_.front().isSet();
 }
 
 void DelayedMeasurementObserver::pushAsyncMeasurement(const AsynchronousDataBase & asyncMeas, TimeIndex k)
@@ -131,7 +131,7 @@ void DelayedMeasurementObserver::setMeasurement(const ObserverBase::MeasureVecto
     BOOST_ASSERT((y_.getNextIndex() == k || y_.checkIndex(k)) && "ERROR: The time is set incorrectly for \
                                 the measurements (order or gap)");
   else
-    BOOST_ASSERT((!xBuffer_.front().isSet() || xBuffer_.front().getTime() == k - 1)
+    BOOST_ASSERT((!stateIsSet() || xBuffer_.front().getTime() == k - 1)
                  && "ERROR: The time is set incorrectly for the measurements \
                                 (must be [current_time+1])");
 
@@ -150,17 +150,15 @@ void DelayedMeasurementObserver::pushAsyncInput(const AsynchronousDataBase & asy
 void DelayedMeasurementObserver::setState(const ObserverBase::StateVector & x_k, TimeIndex k)
 {
   BOOST_ASSERT(checkStateVector(x_k) && "The size of the state vector is incorrect");
-  BOOST_ASSERT(k > getCurrentTime() && "Cannot modify a past state.");
-  if(xBuffer_.empty())
-  {
 
-    xBuffer_.push_front(IndexedVector(x_k, k));
-  }
+  xBuffer_.clear();
+  currentIterIndex_ = k;
+  xBuffer_.push_front(IndexedVector(x_k, k));
 }
 
 void DelayedMeasurementObserver::setCurrentState(const ObserverBase::StateVector & x_k)
 {
-  BOOST_ASSERT(xBuffer_.front().isSet() && "The state vector has not been set");
+  BOOST_ASSERT(stateIsSet() && "The state vector has not been set");
   BOOST_ASSERT(checkStateVector(x_k) && "The size of the state vector is incorrect");
 
   xBuffer_.front()() = x_k;
@@ -168,7 +166,7 @@ void DelayedMeasurementObserver::setCurrentState(const ObserverBase::StateVector
 
 void DelayedMeasurementObserver::clearStates()
 {
-  xBuffer_.front().reset();
+  xBuffer_.clear();
 }
 
 void DelayedMeasurementObserver::clearMeasurements()

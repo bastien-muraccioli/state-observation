@@ -90,8 +90,9 @@ public:
   ///  \li rho  : parameter related to the correction of the position by the
   ///  position measurement
   ///  \li mu  : parameter related to the correction of the orientation by the orientation measurement
-  ///  \li psi : gain of the yaw correction from contact positions.
-  WaikoHumanoid(double alpha, double beta, double gamma, double rho, double mu, double psi);
+  ///  \li psi : gain of the yaw correction from contact positions, only used if enabled with
+  ///  setWithOriCorrectFromContactPos.
+  WaikoHumanoid(double alpha, double beta, double gamma, double rho, double mu, double psi = 0.0);
 
   /// @brief Destroys the observer
   ///
@@ -109,7 +110,7 @@ public:
   /// in the IMU frame
   /// @param dt sampling time
   /// @param imuAnchorPos position of the anchor point in the IMU
-  /// @param imuAnchorPos linear velocity of the anchor point in the IMU
+  /// @param imuAnchorLinVel linear velocity of the anchor point in the IMU
   /// @param ya_k accelerometer measurement
   /// @param yg_k gryometer measurement
   /// @param k time index
@@ -241,6 +242,31 @@ public:
   {
     return x_().segment<sizePos>(posIndex);
   }
+  Vector3 getEstimatedWorldPosition()
+  {
+    return positionAnchor_ + state_ori_.toMatrix3() * x_().segment<sizePos>(posIndex);
+  }
+  const Vector3 & getPositionAnchor() const
+  {
+    return positionAnchor_;
+  }
+  void resetPositionAnchor(const Vector3 & newPositionAnchor);
+  double getLastPositionAnchorResetJump() const
+  {
+    return lastPositionAnchorResetJump_;
+  }
+  double getLastPositionAnchorResetLocalNormBefore() const
+  {
+    return lastPositionAnchorResetLocalNormBefore_;
+  }
+  double getLastPositionAnchorResetLocalNormAfter() const
+  {
+    return lastPositionAnchorResetLocalNormAfter_;
+  }
+  std::size_t getPositionAnchorResetCount() const
+  {
+    return positionAnchorResetCount_;
+  }
 
   // correction of the position coming from the contact positions, passed as a
   // local linear velocity.
@@ -298,6 +324,11 @@ protected:
   double alpha_, beta_, gamma_, rho_, mu_, psi_;
   Vector dx_hat_;
   kine::Orientation state_ori_;
+  Vector3 positionAnchor_ = Vector3::Zero();
+  double lastPositionAnchorResetJump_ = 0.0;
+  double lastPositionAnchorResetLocalNormBefore_ = 0.0;
+  double lastPositionAnchorResetLocalNormAfter_ = 0.0;
+  std::size_t positionAnchorResetCount_ = 0;
 
   // correction of the orientation coming from the contact orientations, passed
   // as a local angular velocity.

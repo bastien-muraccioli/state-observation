@@ -1,4 +1,4 @@
-#include <unordered_set>
+#include <set>
 namespace stateObservation
 {
 namespace odometry
@@ -7,7 +7,7 @@ template<typename OnNewContactObserver,
          typename OnMaintainedContactObserver,
          typename OnRemovedContactObserver,
          typename OnAddedContactObserver>
-bool LeggedOdometryManager::initLoop(const std::unordered_set<std::string> & latestContactList,
+bool LeggedOdometryManager::initLoop(const std::set<std::string> & latestContactList,
                                      const ContactUpdateFunctions<OnNewContactObserver,
                                                                   OnMaintainedContactObserver,
                                                                   OnRemovedContactObserver,
@@ -35,7 +35,7 @@ template<typename OnNewContactObserver,
          typename OnMaintainedContactObserver,
          typename OnRemovedContactObserver,
          typename OnAddedContactObserver>
-bool LeggedOdometryManager::updateContacts(const std::unordered_set<std::string> & latestContactList,
+bool LeggedOdometryManager::updateContacts(const std::set<std::string> & latestContactList,
                                            const ContactUpdateFunctions<OnNewContactObserver,
                                                                         OnMaintainedContactObserver,
                                                                         OnRemovedContactObserver,
@@ -70,8 +70,12 @@ bool LeggedOdometryManager::updateContacts(const std::unordered_set<std::string>
       (*updateFunctions.onMaintainedContactFn)(maintainedContact);
     }
 
-    maintainedContact.worldBodyKineFromRef_ =
-        maintainedContact.worldRefKine_ * maintainedContact.bodyContactKine_.getInverse();
+    // cannot be computed for point contacts, which have no orientation
+    if(maintainedContact.bodyContactKine_.orientation.isSet() && maintainedContact.worldRefKine_.orientation.isSet())
+    {
+      maintainedContact.worldBodyKineFromRef_ =
+          maintainedContact.worldRefKine_ * maintainedContact.bodyContactKine_.getInverse();
+    }
 
     sumLambdas_position += maintainedContact.lambda();
     posUpdatable_ = true;
@@ -87,12 +91,27 @@ bool LeggedOdometryManager::updateContacts(const std::unordered_set<std::string>
   };
 
   // detects the contacts currently set with the environment
-  contactsManager().updateContacts(latestContactList, onNewContact, onMaintainedContact, onRemovedContact,
-                                   *updateFunctions.onAddedContactFn);
+  if constexpr(std::is_same_v<OnAddedContactObserver, std::nullptr_t>)
+  {
+    contactsManager().updateContacts(latestContactList, onNewContact, onMaintainedContact, onRemovedContact);
+  }
+  else
+  {
+    contactsManager().updateContacts(latestContactList, onNewContact, onMaintainedContact, onRemovedContact,
+                                     *updateFunctions.onAddedContactFn);
+  }
 
   for(auto * mContact : maintainedContacts_)
   {
-    mContact->lambda(mContact->lambda() / sumLambdas_position);
+    // the contacts have the same weight if none of them carries a load
+    if(sumLambdas_position > 0.0)
+    {
+      mContact->lambda(mContact->lambda() / sumLambdas_position);
+    }
+    else
+    {
+      mContact->lambda(1.0 / double(maintainedContacts_.size()));
+    }
   }
   return contactsChanged;
 }

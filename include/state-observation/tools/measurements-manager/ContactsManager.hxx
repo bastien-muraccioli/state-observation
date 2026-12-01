@@ -8,19 +8,16 @@ namespace measurements
 
 template<typename ContactT>
 template<typename OnNewContact, typename OnMaintainedContact, typename OnRemovedContact, typename OnAddedContact>
-void ContactsManager<ContactT>::updateContacts(const std::unordered_set<std::string> & latestContactList,
+void ContactsManager<ContactT>::updateContacts(const std::set<std::string> & latestContactList,
                                                OnNewContact onNewContact,
                                                OnMaintainedContact onMaintainedContact,
                                                OnRemovedContact onRemovedContact,
                                                OnAddedContact onAddedContact)
 {
-  std::string removed_contact_set;
-  std::string new_contact_set;
-
+  contactsDetected_ = !latestContactList.empty();
   for(auto & contactName : latestContactList)
   {
     ContactT & contact = addContactToManager(contactName, onAddedContact);
-    contactsDetected_ = true;
     contact.wasAlreadySet(contact.isSet());
     contact.isSet(true);
 
@@ -31,11 +28,6 @@ void ContactsManager<ContactT>::updateContacts(const std::unordered_set<std::str
     else
     {
       onNewContact(contact);
-      if(!new_contact_set.empty())
-      {
-        new_contact_set += ", ";
-      }
-      new_contact_set += contactName;
     }
   }
   for(auto & prevContactName : currentContactsList_)
@@ -45,11 +37,6 @@ void ContactsManager<ContactT>::updateContacts(const std::unordered_set<std::str
       ContactT & removedContact = *findContact(prevContactName);
       removedContact.isSet(false);
       onRemovedContact(removedContact);
-      if(!removed_contact_set.empty())
-      {
-        removed_contact_set += ", ";
-      }
-      removed_contact_set += prevContactName;
     }
   }
 

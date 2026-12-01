@@ -4,6 +4,8 @@
 #include <set>
 #include <state-observation/api.h>
 #include <state-observation/tools/measurements-manager/ContactsManager.hpp>
+#include <type_traits>
+#include <unordered_map>
 
 #include <state-observation/tools/definitions.hpp>
 #include <state-observation/tools/rigid-body-kinematics.hpp>
@@ -56,7 +58,8 @@ inline static std::string odometryTypeToString(OdometryType odometryType)
   return internal::odometryTypToStr_.at(odometryType);
 }
 
-using namespace kine;
+using kine::Kinematics;
+using kine::LocalKinematics;
 typedef Eigen::Matrix<double, 7, 1> Vector7;
 
 /**
@@ -68,9 +71,10 @@ typedef Eigen::Matrix<double, 7, 1> Vector7;
  * One can decide to perform flat or 6D odometry. The flat odometry considers that the robot walks on a flat
  * ground and corrects the estimated height accordingly, it is preferable in this use case.
  *
- * The odometry manager must be initialized once all the configuration parameters are retrieved using the init function,
- * and called on every iteration with \ref LeggedOdometryManager::run(const mc_control::MCController & ctl,
- * mc_rtc::Logger & logger, sva::PTransformd & pose, sva::MotionVecd & vel, sva::MotionVecd & acc).
+ * The odometry manager must be initialized once all the configuration parameters are retrieved using
+ * \ref LeggedOdometryManager::init(const Configuration &, const Vector7 &). Then, on every iteration,
+ * \ref LeggedOdometryManager::initLoop must be called with the list of currently detected contacts, followed by
+ * \ref LeggedOdometryManager::run(KineParams &).
  **/
 
 ///////////////////////////////////////////////////////////////////////
@@ -139,9 +143,9 @@ public:
   Kinematics bodyContactKine_;
 
   // weighing coefficient for the anchor point computation
-  double lambda_;
+  double lambda_ = 0.0;
   // time ellapsed since the creation of the contact.
-  double lifeTime_;
+  double lifeTime_ = 0.0;
   // defines the weighting of the contribution of the newly "measured" reference pose of the contact and the current one
   double correctionWeightingCoeff_;
 };
@@ -350,12 +354,17 @@ protected:
   struct LeggedOdometryContactsManager : public ContactsManager
   {
   protected:
-    // comparison function that sorts the contacts based on their lambda.
+    // comparison function that sorts the contacts based on their lambda. Contacts with the same lambda are sorted by id
+    // so that they are not considered as duplicates by the set.
     struct sortByLambda
     {
       inline bool operator()(const LoContact & contact1, const LoContact & contact2) const noexcept
       {
-        return (contact1.lambda() < contact2.lambda());
+        if(contact1.lambda() != contact2.lambda())
+        {
+          return (contact1.lambda() < contact2.lambda());
+        }
+        return (contact1.id() < contact2.id());
       }
     };
 
@@ -371,8 +380,7 @@ public:
   ////////////////////////////////////////////////////////////////////
 
   /// @brief Configuration structure that helps setting up the odometry parameters
-  /// @details The configuration is used once passed in the @ref init(const mc_control::MCController &, Configuration,
-  /// ContactsManagerConfiguration) function
+  /// @details The configuration is used once passed in the @ref init(const Configuration &, const Vector7 &) function
   struct Configuration
   {
     /// @brief Configuration's constructor
@@ -412,7 +420,7 @@ public:
   };
 
   /**
-   * @brief  Returns a list of pointers to the contacts maintained during the current iteration.
+   * @brief  Returns a list of pointers to the contacts created on the current iteration.
    *
    * @return const std::vector<LoContact *>&
    */
@@ -421,7 +429,7 @@ public:
     return newContacts_;
   }
   /**
-   * @brief  Returns a list of pointers to the contacts created on the current iteration.
+   * @brief  Returns a list of pointers to the contacts maintained during the current iteration.
    *
    * @return const std::vector<LoContact *>&
    */
@@ -445,7 +453,7 @@ public:
            typename OnMaintainedContactObserver = std::nullptr_t,
            typename OnRemovedContactObserver = std::nullptr_t,
            typename OnAddedContactObserver = std::nullptr_t>
-  bool initLoop(const std::unordered_set<std::string> & latestContactList,
+  bool initLoop(const std::set<std::string> & latestContactList,
                 const ContactUpdateFunctions<OnNewContactObserver,
                                              OnMaintainedContactObserver,
                                              OnRemovedContactObserver,
@@ -530,7 +538,7 @@ private:
            typename OnMaintainedContactObserver = std::nullptr_t,
            typename OnRemovedContactObserver = std::nullptr_t,
            typename OnAddedContactObserver = std::nullptr_t>
-  bool updateContacts(const std::unordered_set<std::string> & latestContactList,
+  bool updateContacts(const std::set<std::string> & latestContactList,
                       const ContactUpdateFunctions<OnNewContactObserver,
                                                    OnMaintainedContactObserver,
                                                    OnRemovedContactObserver,
@@ -587,10 +595,10 @@ protected:
   // contacts maintained during the current iteration
   std::vector<LoContact *> maintainedContacts_;
   // time constant defining how fast the contact reference poses are corrected by the one of the body
-  double kappa_ = 1 / (2 * M_PI);
+  double kappa_ = 10;
   // gain allowing for the contribution of the contact pose measurement into the reference pose even after a long
   // contact's lifetime.
-  double lambdaInf_ = 0.02;
+  double lambdaInf_ = 0.001;
   // timestep used in the controller
   double ctl_dt_ = 0.0;
 

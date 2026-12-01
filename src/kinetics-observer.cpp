@@ -47,32 +47,39 @@ inline void STATE_OBSERVATION_DLLAPI
 
 const double KineticsObserver::defaultMass = 50;
 
-const double KineticsObserver::statePoseInitVarianceDefault = 1e-4;
-const double KineticsObserver::stateOriInitVarianceDefault = 1e-4;
-const double KineticsObserver::stateLinVelInitVarianceDefault = 1e-6;
-const double KineticsObserver::stateAngVelInitVarianceDefault = 1e-6;
-const double KineticsObserver::gyroBiasInitVarianceDefault = 1e-10;
-const double KineticsObserver::unmodeledWrenchInitVarianceDefault = 1e2;
-const double KineticsObserver::contactForceInitVarianceDefault = 1e2;
-const double KineticsObserver::contactTorqueInitVarianceDefault = 1e2;
+// Same values as the default configuration of the Kinetics Observer in mc_state_observation.
+const Vector3 KineticsObserver::statePoseInitVarianceDefault = Vector3(0.0, 0.0, 0.0);
+const Vector3 KineticsObserver::stateOriInitVarianceDefault = Vector3(1e-4, 1e-4, 0.0);
+const Vector3 KineticsObserver::stateLinVelInitVarianceDefault = Vector3::Constant(1e-6);
+const Vector3 KineticsObserver::stateAngVelInitVarianceDefault = Vector3::Constant(1e-6);
+const Vector3 KineticsObserver::gyroBiasInitVarianceDefault = Vector3::Constant(1e-8);
+const Vector3 KineticsObserver::unmodeledForceInitVarianceDefault = Vector3::Constant(100);
+const Vector3 KineticsObserver::unmodeledTorqueInitVarianceDefault = Vector3::Constant(100);
+// initial covariance of the contacts created while the estimation is running
+const Vector3 KineticsObserver::contactPositionInitVarianceDefault = Vector3(5e-6, 5e-6, 2e-6);
+const Vector3 KineticsObserver::contactOrientationInitVarianceDefault = Vector3::Constant(2e-4);
+const Vector3 KineticsObserver::contactForceInitVarianceDefault = Vector3::Constant(0.5);
+const Vector3 KineticsObserver::contactTorqueInitVarianceDefault = Vector3::Constant(9e-4);
 
-const double KineticsObserver::statePoseProcessVarianceDefault = 1e-8;
-const double KineticsObserver::stateOriProcessVarianceDefault = 1e-8;
-const double KineticsObserver::stateLinVelProcessVarianceDefault = 1e-8;
-const double KineticsObserver::stateAngVelProcessVarianceDefault = 1e-8;
-const double KineticsObserver::gyroBiasProcessVarianceDefault = 1e-12;
-const double KineticsObserver::unmodeledWrenchProcessVarianceDefault = 1e-8;
-const double KineticsObserver::contactPositionProcessVarianceDefault = 1e-8;
-const double KineticsObserver::contactOrientationProcessVarianceDefault = 1e-8;
-const double KineticsObserver::contactForceProcessVarianceDefault = 1e-8;
-const double KineticsObserver::contactTorqueProcessVarianceDefault = 1e-8;
+const Vector3 KineticsObserver::statePoseProcessVarianceDefault = Vector3::Constant(1e-9);
+const Vector3 KineticsObserver::stateOriProcessVarianceDefault = Vector3::Constant(1e-11);
+const Vector3 KineticsObserver::stateLinVelProcessVarianceDefault = Vector3::Constant(1e-8);
+const Vector3 KineticsObserver::stateAngVelProcessVarianceDefault = Vector3::Constant(1e-10);
+const Vector3 KineticsObserver::gyroBiasProcessVarianceDefault = Vector3::Constant(1e-18);
+const Vector3 KineticsObserver::unmodeledForceProcessVarianceDefault = Vector3::Constant(9e-2);
+const Vector3 KineticsObserver::unmodeledTorqueProcessVarianceDefault = Vector3::Constant(9e-2);
+const Vector3 KineticsObserver::contactPositionProcessVarianceDefault = Vector3(1e-5, 1e-5, 1e-9);
+const Vector3 KineticsObserver::contactOrientationProcessVarianceDefault = Vector3(1e-8, 1e-8, 1e-4);
+const Vector3 KineticsObserver::contactForceProcessVarianceDefault = Vector3::Constant(900);
+const Vector3 KineticsObserver::contactTorqueProcessVarianceDefault = Vector3::Constant(225);
 
-const double KineticsObserver::acceleroVarianceDefault = 1e-4;
-const double KineticsObserver::gyroVarianceDefault = 1e-8;
-const double KineticsObserver::forceSensorVarianceDefault = 1e-8;
-const double KineticsObserver::torqueSensorVarianceDefault = 1e-10;
-const double KineticsObserver::positionSensorVarianceDefault = 1e-4;
-const double KineticsObserver::orientationSensorVarianceDefault = 1e-3;
+// Same values as the configuration of the Kinetics Observer for RHPS1 in mc_state_observation.
+const double KineticsObserver::acceleroVarianceDefault = 3.6e-3;
+const double KineticsObserver::gyroVarianceDefault = 1.6e-5;
+const double KineticsObserver::forceSensorVarianceDefault = 1.0;
+const double KineticsObserver::torqueSensorVarianceDefault = 9e-4;
+const double KineticsObserver::positionSensorVarianceDefault = 0.0;
+const double KineticsObserver::orientationSensorVarianceDefault = 0.0;
 
 const double KineticsObserver::linearStiffnessDefault = 40000;
 const double KineticsObserver::angularStiffnessDefault = 400;
@@ -93,10 +100,9 @@ KineticsObserver::KineticsObserver(unsigned maxContacts, unsigned maxNumberOfIMU
   additionalForce_(Vector3::Zero()), additionalTorque_(Vector3::Zero()),
   ekf_(stateSize_, stateTangentSize_, measurementSizeBase, measurementSizeBase, false, false, nullptr),
   finiteDifferencesJacobians_(false), withGyroBias_(true), withUnmodeledWrench_(true),
-  withAccelerationEstimation_(false), withDampingInMatrixA_(true), withAdaptativeContactProcessCov_(true), k_est_(0),
-  k_data_(0), mass_(defaultMass), dt_(defaultdx), processNoise_(0x0), measurementNoise_(0x0),
-  numberOfContactRealSensors_(0), currentIMUSensorNumber_(0),
-  linearStiffnessMatDefault_(Matrix3::Identity() * linearStiffnessDefault),
+  withAccelerationEstimation_(true), withAdaptativeContactProcessCov_(true), k_est_(0), k_data_(0), mass_(defaultMass),
+  dt_(defaultdx), processNoise_(0x0), measurementNoise_(0x0), numberOfContactRealSensors_(0),
+  currentIMUSensorNumber_(0), linearStiffnessMatDefault_(Matrix3::Identity() * linearStiffnessDefault),
   angularStiffnessMatDefault_(Matrix3::Identity() * angularStiffnessDefault),
   linearDampingMatDefault_(Matrix3::Identity() * linearDampingDefault),
   angularDampingMatDefault_(Matrix3::Identity() * angularDampingDefault),
@@ -111,22 +117,28 @@ KineticsObserver::KineticsObserver(unsigned maxContacts, unsigned maxNumberOfIMU
                                         Matrix3::Zero(),
                                         Matrix3::Identity() * orientationSensorVarianceDefault)),
   absOriSensorCovMatDefault_(Matrix3::Identity() * orientationSensorVarianceDefault),
-  statePosInitCovMat_(Matrix3::Identity() * statePoseInitVarianceDefault),
-  stateOriInitCovMat_(Matrix3::Identity() * stateOriInitVarianceDefault),
-  stateLinVelInitCovMat_(Matrix3::Identity() * stateLinVelInitVarianceDefault),
-  stateAngVelInitCovMat_(Matrix3::Identity() * stateAngVelInitVarianceDefault),
-  gyroBiasInitCovMat_(Matrix3::Identity() * gyroBiasInitVarianceDefault),
-  unmodeledWrenchInitCovMat_(Matrix6::Identity() * unmodeledWrenchInitVarianceDefault),
-  statePosProcessCovMat_(Matrix3::Identity() * statePoseProcessVarianceDefault),
-  stateOriProcessCovMat_(Matrix3::Identity() * stateOriProcessVarianceDefault),
-  stateLinVelProcessCovMat_(Matrix3::Identity() * stateLinVelProcessVarianceDefault),
-  stateAngVelProcessCovMat_(Matrix3::Identity() * stateAngVelProcessVarianceDefault),
-  gyroBiasProcessCovMat_(Matrix3::Identity() * gyroBiasProcessVarianceDefault),
-  unmodeledWrenchProcessCovMat_(Matrix6::Identity() * unmodeledWrenchProcessVarianceDefault),
-  contactPositionProcessCovMat_(Matrix3::Identity() * contactPositionProcessVarianceDefault),
-  contactOrientationProcessCovMat_(Matrix3::Identity() * contactOrientationProcessVarianceDefault),
-  contactForceProcessCovMat_(Matrix3::Identity() * contactForceInitVarianceDefault),
-  contactTorqueProcessCovMat_(Matrix3::Identity() * contactTorqueInitVarianceDefault)
+  statePosInitCovMat_(statePoseInitVarianceDefault.asDiagonal()),
+  stateOriInitCovMat_(stateOriInitVarianceDefault.asDiagonal()),
+  stateLinVelInitCovMat_(stateLinVelInitVarianceDefault.asDiagonal()),
+  stateAngVelInitCovMat_(stateAngVelInitVarianceDefault.asDiagonal()),
+  gyroBiasInitCovMat_(gyroBiasInitVarianceDefault.asDiagonal()),
+  unmodeledWrenchInitCovMat_(blockMat6(unmodeledForceInitVarianceDefault.asDiagonal(),
+                                       Matrix3::Zero(),
+                                       Matrix3::Zero(),
+                                       unmodeledTorqueInitVarianceDefault.asDiagonal())),
+  statePosProcessCovMat_(statePoseProcessVarianceDefault.asDiagonal()),
+  stateOriProcessCovMat_(stateOriProcessVarianceDefault.asDiagonal()),
+  stateLinVelProcessCovMat_(stateLinVelProcessVarianceDefault.asDiagonal()),
+  stateAngVelProcessCovMat_(stateAngVelProcessVarianceDefault.asDiagonal()),
+  gyroBiasProcessCovMat_(gyroBiasProcessVarianceDefault.asDiagonal()),
+  unmodeledWrenchProcessCovMat_(blockMat6(unmodeledForceProcessVarianceDefault.asDiagonal(),
+                                          Matrix3::Zero(),
+                                          Matrix3::Zero(),
+                                          unmodeledTorqueProcessVarianceDefault.asDiagonal())),
+  contactPositionProcessCovMat_(contactPositionProcessVarianceDefault.asDiagonal()),
+  contactOrientationProcessCovMat_(contactOrientationProcessVarianceDefault.asDiagonal()),
+  contactForceProcessCovMat_(contactForceProcessVarianceDefault.asDiagonal()),
+  contactTorqueProcessCovMat_(contactTorqueProcessVarianceDefault.asDiagonal())
 {
   ekf_.setFunctor(this);
   ekf_.setStateArithmetics(this);
@@ -162,7 +174,12 @@ KineticsObserver::KineticsObserver(unsigned maxContacts, unsigned maxNumberOfIMU
   contactProcessCovMatDefault_.block<sizeForce, sizeForce>(6, 6) = contactForceProcessCovMat_;
   contactProcessCovMatDefault_.block<sizeTorque, sizeTorque>(9, 9) = contactTorqueProcessCovMat_;
 
-  contactInitCovMatDefault_ = contactProcessCovMatDefault_;
+  contactInitCovMatDefault_.setZero();
+  contactInitCovMatDefault_.block<sizePos, sizePos>(0, 0) = contactPositionInitVarianceDefault.asDiagonal();
+  contactInitCovMatDefault_.block<sizeOriTangent, sizeOriTangent>(3, 3) =
+      contactOrientationInitVarianceDefault.asDiagonal();
+  contactInitCovMatDefault_.block<sizeForce, sizeForce>(6, 6) = contactForceInitVarianceDefault.asDiagonal();
+  contactInitCovMatDefault_.block<sizeTorque, sizeTorque>(9, 9) = contactTorqueInitVarianceDefault.asDiagonal();
 
   I_.set(Matrix3::Identity(), k_data_);
   Id_.set(Matrix3::Zero(), k_data_);
@@ -179,29 +196,6 @@ KineticsObserver::KineticsObserver(unsigned maxContacts, unsigned maxNumberOfIMU
   resetProcessCovarianceMat();
 
   worldCentroidStateVectorDx_.setConstant(1e-6);
-
-  for(unsigned nbContacts = 2; nbContacts <= maxContacts_; nbContacts++)
-  {
-    Eigen::MatrixXd one_t(3, nbContacts * 3);
-    Eigen::MatrixXd z_t = Eigen::MatrixXd::Zero(3, nbContacts * 3);
-
-    for(unsigned i = 0; i < nbContacts; i++)
-    {
-      one_t.block(0, i * 3, 3, 3) = Eigen::Matrix3d::Identity();
-      z_t(2, (i * 3) + 2) = 1.0;
-    }
-
-    Eigen::MatrixXd one_t_pinv = (1.0 / nbContacts) * one_t.transpose();
-    Eigen::MatrixXd z_t_pinv = (1.0 / nbContacts) * z_t.transpose();
-
-    Eigen::MatrixXd M = Eigen::MatrixXd::Identity(nbContacts * 3, nbContacts * 3) - one_t_pinv * one_t;
-
-    m_matrices_.push_back(M);
-
-    Eigen::MatrixXd M_prime = Eigen::MatrixXd::Identity(nbContacts * 3, nbContacts * 3) - z_t_pinv * z_t;
-
-    m_prime_matrices_.push_back(M_prime);
-  }
 }
 
 KineticsObserver::~KineticsObserver() {}
@@ -303,6 +297,7 @@ void KineticsObserver::updateMeasurements()
   measurementCovMatrix_.setZero();
 
   Index curMeasIndex = 0;
+  Index curMeasIndexTangent = 0;
 
   for(Input::VectorIMUIterator i = input_.imuSensors_.begin(), ie = input_.imuSensors_.end(); i != ie; ++i)
   {
@@ -310,12 +305,15 @@ void KineticsObserver::updateMeasurements()
     {
       Input::IMU & imu = *i;
       imu.measIndex = curMeasIndex;
+      imu.measIndexTangent = curMeasIndexTangent;
       measurementVector_.segment<sizeIMUSignal>(curMeasIndex) = imu.acceleroGyro;
-      measurementCovMatrix_.block<sizeAcceleroSignal, sizeAcceleroSignal>(curMeasIndex, curMeasIndex) =
+      measurementCovMatrix_.block<sizeAcceleroSignal, sizeAcceleroSignal>(curMeasIndexTangent, curMeasIndexTangent) =
           imu.covMatrixAccelero;
       curMeasIndex += sizeAcceleroSignal;
-      measurementCovMatrix_.block<sizeGyroSignal, sizeGyroSignal>(curMeasIndex, curMeasIndex) = imu.covMatrixGyro;
+      measurementCovMatrix_.block<sizeGyroSignal, sizeGyroSignal>(
+          curMeasIndexTangent + sizeAcceleroSignal, curMeasIndexTangent + sizeAcceleroSignal) = imu.covMatrixGyro;
       curMeasIndex += sizeGyroSignal;
+      curMeasIndexTangent += sizeIMUSignal;
     }
   }
 
@@ -326,29 +324,35 @@ void KineticsObserver::updateMeasurements()
       Input::Contact & contact = *i;
 
       contact.measIndex = curMeasIndex;
+      contact.measIndexTangent = curMeasIndexTangent;
       measurementVector_.segment<sizeWrench>(curMeasIndex) = contact.wrenchMeasurement;
-      measurementCovMatrix_.block<sizeWrench, sizeWrench>(curMeasIndex, curMeasIndex) = contact.sensorCovMatrix();
+      measurementCovMatrix_.block<sizeWrench, sizeWrench>(curMeasIndexTangent, curMeasIndexTangent) =
+          contact.sensorCovMatrix();
       curMeasIndex += sizeWrench;
+      curMeasIndexTangent += sizeWrench;
     }
   }
 
   if(input_.absPoseSensor_.time == k_data_)
   {
     input_.absPoseSensor_.measIndex = curMeasIndex;
+    input_.absPoseSensor_.measIndexTangent = curMeasIndexTangent;
     BOOST_ASSERT(input_.absPoseSensor_.pose.position.isSet() && input_.absPoseSensor_.pose.orientation.isSet()
                  && "The absolute pose needs to contain the position and the orientation");
     measurementVector_.segment<sizePose>(curMeasIndex) = input_.absPoseSensor_.pose.toVector(flagsPoseKine);
-    measurementCovMatrix_.block<sizePoseTangent, sizePoseTangent>(curMeasIndex, curMeasIndex) =
+    measurementCovMatrix_.block<sizePoseTangent, sizePoseTangent>(curMeasIndexTangent, curMeasIndexTangent) =
         input_.absPoseSensor_.covMatrix();
-    curMeasIndex += sizePos;
+    curMeasIndex += sizePose;
+    curMeasIndexTangent += sizePoseTangent;
   }
 
   if(input_.absOriSensor_.time == k_data_)
   {
     input_.absOriSensor_.measIndex = curMeasIndex;
+    input_.absOriSensor_.measIndexTangent = curMeasIndexTangent;
     BOOST_ASSERT(input_.absOriSensor_.ori.isSet() && "The absolute orientation is not set");
     measurementVector_.segment<sizeOri>(curMeasIndex) = input_.absOriSensor_.ori.toVector4();
-    measurementCovMatrix_.block<sizeOriTangent, sizeOriTangent>(curMeasIndex, curMeasIndex) =
+    measurementCovMatrix_.block<sizeOriTangent, sizeOriTangent>(curMeasIndexTangent, curMeasIndexTangent) =
         input_.absOriSensor_.covMatrix();
   }
 
@@ -366,15 +370,19 @@ void KineticsObserver::setContactProcessCovMat(Index contactNbr,
   Matrix processCovMat = ekf_.getQ();
   if(restPosProcessCov != nullptr)
   {
-    // no need to change Q here as it will be recomputed in updateContactPoseProcessCovariance()
-    contactRestPosProcessChanged_ = true;
     input_.contacts_[contactNbr].restPosProcessCovMat = *restPosProcessCov;
+    if(!withAdaptativeContactProcessCov_)
+    {
+      setBlockStateCovariance<sizePosTangent>(processCovMat, *restPosProcessCov, contactPosIndexTangent(contactNbr));
+    }
   }
   if(restOriProcessCov != nullptr)
   {
-    // no need to change Q here as it will be recomputed in updateContactPoseProcessCovariance()
-    contactRestOriProcessChanged_ = true;
     input_.contacts_[contactNbr].restOriProcessCovMat = *restOriProcessCov;
+    if(!withAdaptativeContactProcessCov_)
+    {
+      setBlockStateCovariance<sizeOriTangent>(processCovMat, *restOriProcessCov, contactOriIndexTangent(contactNbr));
+    }
   }
   if(forceProcessCov != nullptr)
   {
@@ -399,16 +407,18 @@ const Vector & KineticsObserver::update()
 
     ekf_.updateStateAndMeasurementPrediction();
 
+    Matrix measurementJacobian;
     if(finiteDifferencesJacobians_)
     {
       ekf_.setA(ekf_.getAMatrixFD(worldCentroidStateVectorDx_));
-      ekf_.setC(ekf_.getCMatrixFD(worldCentroidStateVectorDx_));
+      measurementJacobian = ekf_.getCMatrixFD(worldCentroidStateVectorDx_);
     }
     else
     {
       ekf_.setA(computeAMatrix());
-      ekf_.setC(computeCMatrix());
+      measurementJacobian = computeCMatrix();
     }
+    ekf_.setC(measurementJacobian);
 
     worldCentroidStateVector_ = ekf_.getEstimatedState(k_data_);
 
@@ -584,9 +594,9 @@ void KineticsObserver::setWorldCentroidStateKinematics(const LocalKinematics & l
 
   if(resetCovariance)
   {
-    Matrix stateCovariance = ekf_.getStateCovariance();
     resetStateCovarianceMat();
-    setBlockStateCovariance<sizeStateKineTangent>(stateCovariance, stateKinematicsInitCovMat_, kineIndex());
+    Matrix stateCovariance = ekf_.getStateCovariance();
+    setBlockStateCovariance<sizeStateKineTangent>(stateCovariance, stateKinematicsInitCovMat_, kineIndexTangent());
 
     if(resetForces)
     {
@@ -594,7 +604,8 @@ void KineticsObserver::setWorldCentroidStateKinematics(const LocalKinematics & l
       {
         if(i->isSet)
         {
-          setBlockStateCovariance<sizeContact>(stateCovariance, contactInitCovMatDefault_, contactIndex(i));
+          setBlockStateCovariance<sizeContactTangent>(stateCovariance, contactInitCovMatDefault_,
+                                                      contactIndexTangent(i));
         }
       }
     }
@@ -617,7 +628,7 @@ void KineticsObserver::setWorldCentroidStateKinematics(const Kinematics & kine, 
   if(resetCovariance)
   {
     Matrix stateCovariance = ekf_.getStateCovariance();
-    setBlockStateCovariance<sizeStateKineTangent>(stateCovariance, stateKinematicsInitCovMat_, kineIndex());
+    setBlockStateCovariance<sizeStateKineTangent>(stateCovariance, stateKinematicsInitCovMat_, kineIndexTangent());
 
     ekf_.setStateCovariance(stateCovariance);
   }
@@ -631,7 +642,7 @@ void KineticsObserver::setGyroBias(const Vector3 & bias, unsigned numberOfIMU, b
   if(resetCovariance)
   {
     Matrix stateCovariance = ekf_.getStateCovariance();
-    setBlockStateCovariance<sizeGyroBias>(stateCovariance, gyroBiasInitCovMat_, gyroBiasIndex(numberOfIMU));
+    setBlockStateCovariance<sizeGyroBias>(stateCovariance, gyroBiasInitCovMat_, gyroBiasIndexTangent(numberOfIMU));
 
     ekf_.setStateCovariance(stateCovariance);
   }
@@ -645,7 +656,7 @@ void KineticsObserver::setStateUnmodeledWrench(const Vector6 & wrench, bool rese
   if(resetCovariance)
   {
     Matrix stateCovariance = ekf_.getStateCovariance();
-    setBlockStateCovariance<sizeWrench>(stateCovariance, unmodeledWrenchInitCovMat_, unmodeledWrenchIndex());
+    setBlockStateCovariance<sizeWrench>(stateCovariance, unmodeledWrenchInitCovMat_, unmodeledWrenchIndexTangent());
 
     ekf_.setStateCovariance(stateCovariance);
   }
@@ -671,6 +682,13 @@ void KineticsObserver::setAdditionalWrench(const Vector3 & forceUserFrame, const
   convertWrenchFromUserToCentroid(forceUserFrame, momentUserFrame, additionalForce_, additionalTorque_);
 }
 
+void KineticsObserver::setAdditionalWrenchInCentroidFrame(const Vector3 & force, const Vector3 & torque)
+{
+  startNewIteration_();
+  additionalForce_ = force;
+  additionalTorque_ = torque;
+}
+
 void KineticsObserver::convertWrenchFromUserToCentroid(const Vector3 & forceUserFrame,
                                                        const Vector3 & momentUserFrame,
                                                        Vector3 & forceCentroidFrame,
@@ -689,53 +707,45 @@ void KineticsObserver::convertWrenchFromCentroidToUser(const Vector3 & forceCent
   momentUserFrame = momentCentroidFrame + com_().cross(forceCentroidFrame);
 }
 
-void KineticsObserver::getOdometryWorldContactRest_(const Vector3 & contactForceMeas,
-                                                    const Vector3 & contactTorqueMeas,
-                                                    const Matrix3 & linStiffness,
-                                                    const Matrix3 & linDamping,
-                                                    const Matrix3 & angStiffness,
-                                                    const Matrix3 & angDamping,
-                                                    bool flatOdometry,
-                                                    Kinematics & worldContactKine)
+void KineticsObserver::getOdometryWorldContactRest(const Vector3 & contactForceMeas,
+                                                   const Vector3 & contactTorqueMeas,
+                                                   const Matrix3 & linStiffness,
+                                                   const Matrix3 & linDamping,
+                                                   const Matrix3 & angStiffness,
+                                                   const Matrix3 & angDamping,
+                                                   bool flatOdometry,
+                                                   Kinematics & worldContactKine)
 {
   // we get the kinematics of the contact in the real world from the ones of the centroid estimated by the Kinetics
   // Observer. These kinematics are not the reference kinematics of the contact as they are affected by the contact
   // flexibility. We remove it using the viscoelastic model.
 
   worldContactKine.position =
-      worldContactKine.orientation.toMatrix3() * linStiffness.inverse()
-          * (contactForceMeas
-             + worldContactKine.orientation.toMatrix3().transpose() * linDamping * worldContactKine.linVel())
-      + worldContactKine.position();
+      worldContactKine.position()
+      + worldContactKine.orientation.toMatrix3() * linStiffness.inverse()
+            * (contactForceMeas
+               + linDamping * worldContactKine.orientation.toMatrix3().transpose() * worldContactKine.linVel());
 
-  /* We get the reference orientation of the contact by removing the contribution of the visco-elastic model */
-  // difference between the reference orientation and the real one, obtained from the visco-elastic model
-  Vector3 flexRotDiff =
-      -2 * worldContactKine.orientation.toMatrix3() * angStiffness.inverse()
-      * (contactTorqueMeas
-         + worldContactKine.orientation.toMatrix3().transpose() * angDamping * worldContactKine.angVel());
-
-  // axis of the rotation
-  Vector3 flexRotAxis = flexRotDiff / flexRotDiff.norm();
-
-  double diffNorm = flexRotDiff.norm() / 2;
-
-  if(diffNorm > 1.0)
+  Matrix3 flexRotMatrix = Matrix3::Identity();
+  if(!angStiffness.isZero())
   {
-    diffNorm = 1.0;
-  }
-  else if(diffNorm < -1.0)
-  {
-    diffNorm = -1.0;
+    Vector3 flexRotDiff =
+        -2 * angStiffness.inverse()
+        * (contactTorqueMeas
+           + angDamping * worldContactKine.orientation.toMatrix3().transpose() * worldContactKine.angVel());
+
+    if(flexRotDiff.norm() > cst::epsilonAngle)
+    {
+      Vector3 flexRotAxis = flexRotDiff / flexRotDiff.norm();
+      double diffNorm = std::min(1.0, flexRotDiff.norm() / 2.0);
+      double flexRotAngle = std::asin(diffNorm);
+
+      Eigen::AngleAxisd flexRotAngleAxis(flexRotAngle, flexRotAxis);
+      flexRotMatrix = kine::Orientation(flexRotAngleAxis).toMatrix3();
+    }
   }
 
-  double flexRotAngle = std::asin(diffNorm);
-
-  // angle axis representation of the rotation due to the visco-elastic model
-  Eigen::AngleAxisd flexRotAngleAxis(flexRotAngle, flexRotAxis);
-  // matrix representation of the rotation due to the visco-elastic model
-  Matrix3 flexRotMatrix = kine::Orientation(flexRotAngleAxis).toMatrix3();
-  worldContactKine.orientation = Matrix3(flexRotMatrix.transpose() * worldContactKine.orientation.toMatrix3());
+  worldContactKine.orientation = Matrix3(worldContactKine.orientation.toMatrix3() * flexRotMatrix.transpose());
 
   if(flatOdometry)
   {
@@ -763,14 +773,31 @@ void KineticsObserver::setWithGyroBias(bool b)
   withGyroBias_ = b;
 }
 
-void KineticsObserver::setWithDampingInMatrixA(bool b)
-{
-  withDampingInMatrixA_ = b;
-}
-
 void KineticsObserver::setWithAdaptativeContactProcessCov(bool b)
 {
   withAdaptativeContactProcessCov_ = b;
+}
+
+Eigen::VectorXd KineticsObserver::contactLoadWeights_(Index nbContacts) const
+{
+  Eigen::VectorXd weights(nbContacts);
+  Index i = 0;
+  for(Input::VectorContactConstIterator it = input_.contacts_.begin(); it != input_.contacts_.end(); ++it)
+  {
+    if(!it->isSet)
+    {
+      continue;
+    }
+    const double load = worldCentroidStateVector_.segment<sizeForce>(contactForceIndex(it)).norm();
+    weights(i++) = std::max(load, 0.0) + 1e-6;
+  }
+  const double total = weights.sum();
+
+  if(!(total > 0.0) || !std::isfinite(total))
+  {
+    return Eigen::VectorXd::Constant(nbContacts, 1.0 / double(nbContacts));
+  }
+  return weights / total;
 }
 
 bool KineticsObserver::getWithAdaptativeContactProcessCov() const
@@ -811,11 +838,16 @@ Index KineticsObserver::setIMU(const Vector3 & accelero,
   if(num < 0)
   {
     num = 0;
-    while(input_.imuSensors_[static_cast<size_t>(num)].time != k_data_
-          && static_cast<size_t>(num) < input_.imuSensors_.size())
+    while(static_cast<size_t>(num) < input_.imuSensors_.size()
+          && input_.imuSensors_[static_cast<size_t>(num)].time == k_data_)
     {
       ++num;
     }
+  }
+
+  if(static_cast<size_t>(num) >= input_.imuSensors_.size())
+  {
+    return -1;
   }
 
   BOOST_ASSERT(unsigned(num) < maxImuNumber_ && "The inserted IMU number exceeds the maximum number");
@@ -968,122 +1000,52 @@ void KineticsObserver::setContactWrenchSensorDefaultCovarianceMatrix(const Matri
 
 void KineticsObserver::updateContactCovariances()
 {
-  Index nbCurrentContacts = getNumberOfSetContacts();
-
-  if(((getNumberOfSetContacts() == nb_prevContacts_) && !contactRestPosProcessChanged_
-      && !contactRestOriProcessChanged_)
-     || getNumberOfSetContacts() == 0 || !withAdaptativeContactProcessCov_)
+  const Index nbContacts = getNumberOfSetContacts();
+  if(!withAdaptativeContactProcessCov_ || nbContacts == 0)
   {
     return;
   }
 
+  std::vector<Input::VectorContactConstIterator> contacts;
+  for(Input::VectorContactConstIterator it = input_.contacts_.begin(); it != input_.contacts_.end(); ++it)
+  {
+    if(it->isSet)
+    {
+      contacts.push_back(it);
+    }
+  }
+  const Eigen::VectorXd w = contactLoadWeights_(nbContacts);
+
+  // With M = I - 1 w^T and Q = diag(Q_k): (M Q M^T)_ij = delta_ij Q_i - w_i Q_i - w_j Q_j + sum_k w_k^2 Q_k.
+  // Only the yaw of the rest orientations receives process noise.
+  Matrix3 posSum = Matrix3::Zero();
+  double yawSum = 0.0;
+  for(Index k = 0; k < nbContacts; ++k)
+  {
+    posSum += w(k) * w(k) * contacts[size_t(k)]->restPosProcessCovMat;
+    yawSum += w(k) * w(k) * contacts[size_t(k)]->restOriProcessCovMat(2, 2);
+  }
+
   Matrix processCovMat = ekf_.getQ();
-
-  // exceptional case if there is only one contact!
-  if(nbCurrentContacts == 1)
+  for(Index i = 0; i < nbContacts; ++i)
   {
-    for(Input::VectorContactConstIterator contact_it = input_.contacts_.begin(); contact_it != input_.contacts_.end();
-        ++contact_it)
+    const Input::VectorContactConstIterator ci = contacts[size_t(i)];
+    for(Index j = 0; j < nbContacts; ++j)
     {
-      if(contact_it->isSet)
+      const Input::VectorContactConstIterator cj = contacts[size_t(j)];
+      Matrix3 posBlock = posSum - w(i) * ci->restPosProcessCovMat - w(j) * cj->restPosProcessCovMat;
+      double yaw = yawSum - w(i) * ci->restOriProcessCovMat(2, 2) - w(j) * cj->restOriProcessCovMat(2, 2);
+      if(i == j)
       {
-        processCovMat
-            .block(contactPosIndexTangent(contact_it), contactPosIndexTangent(contact_it), sizePosTangent,
-                   sizePosTangent)
-            .setZero();
-        processCovMat
-            .block(contactOriIndexTangent(contact_it), contactOriIndexTangent(contact_it), sizeOriTangent,
-                   sizeOriTangent)
-            .setZero();
-
-        ekf_.setQ(processCovMat);
-        return;
+        posBlock += ci->restPosProcessCovMat;
+        yaw += ci->restOriProcessCovMat(2, 2);
       }
-    }
-  }
-
-  if(contactRestPosProcessChanged_ || nbCurrentContacts != nb_prevContacts_)
-  {
-    Eigen::MatrixXd & M = m_matrices_.at(nbCurrentContacts - 2);
-
-    Eigen::MatrixXd posProcessCov = Eigen::MatrixXd::Zero(nbCurrentContacts * 3, nbCurrentContacts * 3);
-
-    int i = 0;
-    for(auto & contact : input_.contacts_)
-    {
-      if(contact.isSet)
-      {
-        posProcessCov.block(i * 3, i * 3, 3, 3) = contact.restPosProcessCovMat;
-        i++;
-      }
-    }
-
-    // cov(Mv) = M cov(v) M'. But here M is symmetric
-    Eigen::MatrixXd covMv = M * posProcessCov * M;
-
-    i = 0;
-    for(Input::VectorContactConstIterator contact1_it = input_.contacts_.begin(); contact1_it != input_.contacts_.end();
-        ++contact1_it)
-    {
-      if(contact1_it->isSet)
-      {
-        int j = 0;
-        for(Input::VectorContactConstIterator contact2_it = input_.contacts_.begin();
-            contact2_it != input_.contacts_.end(); ++contact2_it)
-        {
-          if(contact2_it->isSet)
-          {
-            processCovMat.block(contactPosIndexTangent(contact1_it), contactPosIndexTangent(contact2_it),
-                                sizePosTangent, sizePosTangent) = covMv.block(i * 3, j * 3, 3, 3);
-            j++;
-          }
-        }
-        i++;
-      }
-    }
-  }
-  if(contactRestOriProcessChanged_ || nbCurrentContacts != nb_prevContacts_)
-  {
-    Eigen::MatrixXd & M_prime = m_prime_matrices_.at(nbCurrentContacts - 2);
-
-    Eigen::MatrixXd oriProcessCov = Eigen::MatrixXd::Zero(nbCurrentContacts * 3, nbCurrentContacts * 3);
-
-    int i = 0;
-    for(auto & contact : input_.contacts_)
-    {
-      if(contact.isSet)
-      {
-        oriProcessCov.block(i * 3, i * 3, 3, 3) = contact.restOriProcessCovMat;
-        i++;
-      }
-    }
-
-    // cov(Mv) = M_prime cov(v) M_prime'. But here M_prime is symmetric
-    Eigen::MatrixXd covM_prime_v = M_prime * oriProcessCov * M_prime;
-
-    i = 0;
-    for(Input::VectorContactConstIterator contact1_it = input_.contacts_.begin(); contact1_it != input_.contacts_.end();
-        ++contact1_it)
-    {
-      if(contact1_it->isSet)
-      {
-        int j = 0;
-        for(Input::VectorContactConstIterator contact2_it = input_.contacts_.begin();
-            contact2_it != input_.contacts_.end(); ++contact2_it)
-        {
-          if(contact2_it->isSet)
-          {
-            processCovMat.block(contactOriIndexTangent(contact1_it), contactOriIndexTangent(contact2_it), 3, 3)
-                .setZero();
-            // we select only the elements of the resulting matrix associated to the yaw as we add no process on the
-            // roll and the pitch of the rest pose
-            processCovMat(contactOriIndexTangent(contact1_it) + 2, contactOriIndexTangent(contact2_it) + 2) =
-                covM_prime_v((i * 3) + 2, (j * 3) + 2);
-            j++;
-          }
-        }
-        i++;
-      }
+      processCovMat.block<sizePosTangent, sizePosTangent>(contactPosIndexTangent(ci), contactPosIndexTangent(cj)) =
+          posBlock;
+      auto oriBlock =
+          processCovMat.block<sizeOriTangent, sizeOriTangent>(contactOriIndexTangent(ci), contactOriIndexTangent(cj));
+      oriBlock.setZero();
+      oriBlock(2, 2) = yaw;
     }
   }
   ekf_.setQ(processCovMat);
@@ -1288,7 +1250,7 @@ void KineticsObserver::setCoMAngularMomentum(const Vector3 & sigma)
   sigma_.set(sigma, k_data_);
 }
 
-Index KineticsObserver::addContact(Kinematics & worldContactKine,
+Index KineticsObserver::addContact(const Kinematics & worldContactKine,
                                    const Matrix12 & initialCovarianceMatrix,
                                    const Matrix12 & processCovarianceMatrix,
                                    Index contactNumber,
@@ -1300,9 +1262,16 @@ Index KineticsObserver::addContact(Kinematics & worldContactKine,
                                    const Vector3 & contactTorqueMeas,
                                    bool flatOdometry)
 {
-  getOdometryWorldContactRest_(contactForceMeas, contactTorqueMeas, linStiffness, linDamping, angStiffness, angDamping,
-                               flatOdometry, worldContactKine);
-  return addContact(worldContactKine, initialCovarianceMatrix, processCovarianceMatrix, contactNumber, linStiffness,
+  // the -1 values indicate that the default ones must be used
+  auto valueOrDefault = [](const Matrix3 & value, const Matrix3 & defaultValue) -> const Matrix3 &
+  { return (value != Matrix3::Constant(-1)) ? value : defaultValue; };
+
+  Kinematics worldContactRestKine = worldContactKine;
+  getOdometryWorldContactRest(
+      contactForceMeas, contactTorqueMeas, valueOrDefault(linStiffness, linearStiffnessMatDefault_),
+      valueOrDefault(linDamping, linearDampingMatDefault_), valueOrDefault(angStiffness, angularStiffnessMatDefault_),
+      valueOrDefault(angDamping, angularDampingMatDefault_), flatOdometry, worldContactRestKine);
+  return addContact(worldContactRestKine, initialCovarianceMatrix, processCovarianceMatrix, contactNumber, linStiffness,
                     linDamping, angStiffness, angDamping);
 }
 
@@ -1351,7 +1320,7 @@ Index KineticsObserver::addContact(const Kinematics & worldContactRefKine,
   contact.stateIndexTangent = contactsIndexTangent() + contactNumber * sizeContactTangent;
   contact.worldRestPose = worldContactRefKine;
 
-  if(linearDamping != Matrix3::Constant(-1))
+  if(linearStiffness != Matrix3::Constant(-1))
   {
     contact.linearStiffness = linearStiffness;
   }
@@ -1425,7 +1394,12 @@ void KineticsObserver::removeContact(Index contactNbr)
   BOOST_ASSERT(input_.contacts_[contactNbr].isSet && "Tried to remove a non-existing contact.");
   auto & c = input_.contacts_[static_cast<size_t>(contactNbr)];
   c.isSet = false;
-  removedContacts_.insert(contactNbr);
+
+  // we remove the process covariance of the contact, including its correlation with the remaining contacts
+  Matrix processCovMat = ekf_.getQ();
+  processCovMat.middleRows(c.stateIndexTangent, sizeContactTangent).setZero();
+  processCovMat.middleCols(c.stateIndexTangent, sizeContactTangent).setZero();
+  ekf_.setQ(processCovMat);
   if(c.withRealSensor)
   {
     c.withRealSensor = false;
@@ -1436,6 +1410,7 @@ void KineticsObserver::removeContact(Index contactNbr)
 void KineticsObserver::clearContacts()
 {
   input_.contacts_.clear();
+  input_.contacts_.resize(maxContacts_);
   numberOfContactRealSensors_ = 0;
 }
 
@@ -1585,7 +1560,7 @@ void KineticsObserver::setContactProcessCovarianceDefault(const Matrix12 & covMa
 void KineticsObserver::setKinematicsProcessCovariance(const Matrix12 & covMat)
 {
   Matrix P = ekf_.getProcessCovariance();
-  setBlockStateCovariance<sizeStateKine>(P, covMat, kineIndexTangent());
+  setBlockStateCovariance<sizeStateKineTangent>(P, covMat, kineIndexTangent());
   ekf_.setProcessCovariance(P);
 }
 
@@ -1605,11 +1580,9 @@ void KineticsObserver::setUnmodeledWrenchProcessCovMat(const Matrix6 & processCo
 
 void KineticsObserver::setContactProcessCovMat(Index contactNbr, const Matrix12 & contactCovMat)
 {
-  if((contactCovMat.block(0, 0, sizePosTangent, contactCovMat.cols()).array() != 0.0).any())
-  {
-    contactRestPosProcessChanged_ = true;
-    contactRestOriProcessChanged_ = true;
-  }
+  Input::Contact & contact = input_.contacts_[static_cast<size_t>(contactNbr)];
+  contact.restPosProcessCovMat = contactCovMat.block<sizePosTangent, sizePosTangent>(0, 0);
+  contact.restOriProcessCovMat = contactCovMat.block<sizeOriTangent, sizeOriTangent>(sizePosTangent, sizePosTangent);
 
   Matrix P = ekf_.getProcessCovariance();
   setBlockStateCovariance<sizeContactTangent>(P, contactCovMat, contactIndexTangent(contactNbr));
@@ -1877,8 +1850,6 @@ void KineticsObserver::startNewIteration_()
     }
     additionalForce_.setZero();
     additionalTorque_.setZero();
-    contactRestPosProcessChanged_ = false;
-    contactRestOriProcessChanged_ = false;
   }
 }
 
@@ -1887,10 +1858,6 @@ void KineticsObserver::endIteration_()
   if(k_est_ != k_data_)
   {
     ++k_est_; // the timestamp of the state we estimated
-
-    nb_prevContacts_ = static_cast<unsigned int>(getNumberOfSetContacts());
-
-    removedContacts_.clear();
   }
 }
 
@@ -1930,16 +1897,9 @@ Matrix KineticsObserver::computeAMatrix()
   estimateAccelerations();
 
   const Vector & statePrediction = ekf_.updateStatePrediction();
-  // position of the centroid frame in the world frame, predicted with the state-transition model
-  const Vector3 & predictedWorldCentroidStatePos = statePrediction.segment<sizePos>(posIndex());
   // orientation of the centroid frame in the world frame, predicted with the state-transition model
   Orientation predictedWorldCentroidStateOri;
   predictedWorldCentroidStateOri.fromVector4(statePrediction.segment<sizeOri>(oriIndex())).toMatrix3();
-  // linear velocity of the centroid frame in the world frame, predicted with the state-transition model
-  const Vector3 & predictedWorldCentroidStateLinVel = statePrediction.segment<sizeLinVel>(linVelIndex());
-  // angular velocity of the centroid frame in the world frame, predicted with the state-transition model
-  const Vector3 & predictedWorldCentroidStateAngVel = statePrediction.segment<sizeAngVel>(angVelIndex());
-
   Matrix A = Matrix::Zero(stateTangentSize_, stateTangentSize_);
 
   LocalKinematics & stateKine_k = worldCentroidStateKinematics_;
@@ -2000,6 +1960,11 @@ Matrix KineticsObserver::computeAMatrix()
   auto compute_J_rotated_rotvec = [norm_rotVec, cos_rotVec, sin_rotVec,
                                    sq_norm_rotVec](const Vector3 & rotVec, const Vector3 & rotated) -> Matrix3
   {
+    if(norm_rotVec <= cst::epsilonAngle)
+    {
+      return -kine::skewSymmetric(rotated);
+    }
+
     Matrix3 jacob =
         (sin_rotVec / pow(norm_rotVec, 3) - cos_rotVec / sq_norm_rotVec) * rotated.cross(rotVec) * rotVec.transpose()
         - sin_rotVec / norm_rotVec * kine::skewSymmetric(rotated)
@@ -2014,6 +1979,16 @@ Matrix KineticsObserver::computeAMatrix()
   auto compute_J_rotated_V = [norm_rotVec, sq_norm_rotVec,
                               &compute_J_rotated_rotvec](const Vector3 & rotVec, const Vector3 & rotated) -> Matrix3
   {
+    // the closed form below divides by |rotVec|^4 and loses all precision for small rotations, we use instead the
+    // derivative of the Taylor expansion V(r)x ~ x + 1/2 r x x + 1/6 r x (r x x).
+    if(norm_rotVec <= 1e-3)
+    {
+      return -0.5 * kine::skewSymmetric(rotated)
+             + 1.0 / 6.0
+                   * (rotVec.dot(rotated) * Matrix3::Identity() + rotVec * rotated.transpose()
+                      - 2.0 * rotated * rotVec.transpose());
+    }
+
     Vector3 Rv = kine::rotationVectorToRotationMatrix(rotVec) * rotated;
 
     Matrix3 jacob = -2 / pow(norm_rotVec, 4)
@@ -2196,47 +2171,26 @@ Matrix KineticsObserver::computeAMatrix()
           J_contactOri_contactOri;
       //// Jacobian matrices of the contact force ////
 
-      // orientation of the world frame in the contact frame.
+      const Matrix3 & worldCentroidOri = predictedWorldCentroidStateOri.toMatrix3();
+      const Matrix3 & centroidContactOri = centroidContactKine.orientation.toMatrix3();
+      const Matrix3 worldContactOri = worldCentroidOri * centroidContactOri;
+      const Matrix3 contactWorldOri = worldContactOri.transpose();
 
-      Orientation contactWorldOri(
-          Matrix3((predictedWorldCentroidStateOri.toMatrix3() * centroidContactKine.orientation.toMatrix3())
-                      .transpose())); // better to compute it now as it is used in several expressions
       // jacobian matrix of the contact force wrt the local position
-      Matrix3 J_contactForce_pl_at_same_time =
-          -(contactWorldOri.toMatrix3() * contact.linearStiffness * predictedWorldCentroidStateOri.toMatrix3());
-      Vector3 sumVelContact = centroidContactKine.linVel()
-                              + predictedWorldCentroidStateAngVel.cross(centroidContactKine.position())
-                              + predictedWorldCentroidStateLinVel;
+      Matrix3 J_contactForce_pl_at_same_time = -(contact.linearStiffness * centroidContactOri.transpose());
 
       // jacobian matrix of the contact force wrt the orientation
       Matrix3 J_contactForce_R_at_same_time =
-          contactWorldOri.toMatrix3()
-          * (contact.linearStiffness
-                 * kine::skewSymmetric(predictedWorldCentroidStateOri.toMatrix3()
-                                       * (centroidContactKine.position() + predictedWorldCentroidStatePos))
-             + contact.linearDamping * kine::skewSymmetric(predictedWorldCentroidStateOri.toMatrix3() * sumVelContact)
-             - kine::skewSymmetric(contact.linearStiffness
-                                       * (predictedWorldCentroidStateOri.toMatrix3()
-                                          * (centroidContactKine.position() + predictedWorldCentroidStatePos))
-                                   + contact.linearDamping
-                                         * (predictedWorldCentroidStateOri.toMatrix3() * sumVelContact)
-                                   - contact.linearStiffness * predictedWorldContactRestPosition));
+          contact.linearStiffness * contactWorldOri * kine::skewSymmetric(predictedWorldContactRestPosition);
 
       // jacobian matrix of the contact force wrt the linear velocity
-      Matrix3 J_contactForce_vl_at_same_time = Matrix3::Zero();
-      Matrix3 J_contactForce_omega_at_same_time = Matrix3::Zero();
-      if(withDampingInMatrixA_)
-      {
-        J_contactForce_vl_at_same_time =
-            -(contactWorldOri.toMatrix3() * contact.linearDamping * predictedWorldCentroidStateOri.toMatrix3());
-        // jacobian matrix of the contact force wrt the angular velocity
-        J_contactForce_omega_at_same_time =
-            contactWorldOri.toMatrix3() * contact.linearDamping
-            * (predictedWorldCentroidStateOri.toMatrix3() * kine::skewSymmetric(centroidContactKine.position()));
-      }
+      Matrix3 J_contactForce_vl_at_same_time = -(contact.linearDamping * centroidContactOri.transpose());
+      // jacobian matrix of the contact force wrt the angular velocity
+      Matrix3 J_contactForce_omega_at_same_time =
+          contact.linearDamping * centroidContactOri.transpose() * kine::skewSymmetric(centroidContactKine.position());
 
       // jacobian matrix of the contact force wrt the contact position
-      Matrix3 J_contactForce_contactPosition_at_same_time = contactWorldOri.toMatrix3() * contact.linearStiffness;
+      Matrix3 J_contactForce_contactPosition_at_same_time = contact.linearStiffness * contactWorldOri;
 
       A.block<sizeForceTangent, sizePosTangent>(contactForceIndexTangent(i), posIndexTangent()) =
           J_contactForce_pl_at_same_time * J_pl_pl;
@@ -2261,66 +2215,71 @@ Matrix KineticsObserver::computeAMatrix()
           + J_contactForce_omega_at_same_time * J_omega_contactTorque;
 
       //// Jacobian matrices of the contact torque ////
-      Vector3 angVelSum =
-          predictedWorldCentroidStateOri * (centroidContactKine.angVel() + predictedWorldCentroidStateAngVel);
-      Vector3 ex = Vector3::UnitX();
-      Vector3 ey = Vector3::UnitY();
-      Vector3 ez = Vector3::UnitZ();
-
-      // difference between the rest orientation of the contact and the one obtained by forward kinematics from the
-      // centroid, expressed in the world frame.
-      Orientation world_restOriVsFk =
-          predictedWorldCentroidStateOri * centroidContactKine.orientation * predictedWorldContactRestOri.inverse();
-      Orientation invWorld_restOriVsFk = world_restOriVsFk.inverse();
-
-      // intermediary terms for the jacobian computation
-      Matrix3 Vk = -ex * ez.transpose()
-                       * (kine::skewSymmetric(world_restOriVsFk.toMatrix3() * ey)
-                          + invWorld_restOriVsFk.toMatrix3() * kine::skewSymmetric(ey))
-                   - ey * ex.transpose()
-                         * (kine::skewSymmetric(world_restOriVsFk.toMatrix3() * ez)
-                            + invWorld_restOriVsFk.toMatrix3() * kine::skewSymmetric(ez))
-                   - ez * ey.transpose()
-                         * (kine::skewSymmetric(world_restOriVsFk.toMatrix3() * ex)
-                            + invWorld_restOriVsFk.toMatrix3() * kine::skewSymmetric(ex));
-
-      Matrix3 Vk2 = -ex * ez.transpose()
-                        * (kine::skewSymmetric(invWorld_restOriVsFk.toMatrix3() * ey)
-                           + world_restOriVsFk.toMatrix3() * kine::skewSymmetric(ey))
-                    - ey * ex.transpose()
-                          * (kine::skewSymmetric(invWorld_restOriVsFk.toMatrix3() * ez)
-                             + world_restOriVsFk.toMatrix3() * kine::skewSymmetric(ez))
-                    - ez * ey.transpose()
-                          * (kine::skewSymmetric(invWorld_restOriVsFk.toMatrix3() * ex)
-                             + world_restOriVsFk.toMatrix3() * kine::skewSymmetric(ex));
+      const Matrix3 & worldContactRestOri = predictedWorldContactRestOri.toMatrix3();
+      const Matrix3 oriDiff = worldContactRestOri.transpose() * worldContactOri;
+      Matrix3 J_oriDiff;
+      for(Index j = 0; j < 3; ++j)
+      {
+        const Matrix3 variation = kine::skewSymmetric(Vector3::Unit(j));
+        J_oriDiff.col(j) = kine::skewSymmetricToRotationVector(variation * oriDiff + oriDiff.transpose() * variation);
+      }
 
       // jacobian matrix of the contact torque wrt the orientation
       Matrix3 J_contactTorque_R_at_same_time =
-          -(contactWorldOri.toMatrix3()
-            * (kine::skewSymmetric(0.5 * contact.angularStiffness
-                                       * (kine::skewSymmetricToRotationVector(world_restOriVsFk.toMatrix3()
-                                                                              - invWorld_restOriVsFk.toMatrix3()))
-                                   + contact.angularDamping * angVelSum)
-               + 0.5 * contact.angularStiffness * Vk - contact.angularDamping * kine::skewSymmetric(angVelSum)));
+          -0.5 * contact.angularStiffness * J_oriDiff * worldContactRestOri.transpose();
 
       // jacobian matrix of the contact torque wrt the local angular velocity
-      Matrix3 J_contactTorque_omega_at_same_time =
-          -(contactWorldOri.toMatrix3() * contact.angularDamping * predictedWorldCentroidStateOri.toMatrix3());
+      Matrix3 J_contactTorque_omega_at_same_time = -(contact.angularDamping * centroidContactOri.transpose());
       // jacobian matrix of the contact torque wrt the contact orientation
       Matrix3 J_contactTorque_contactOri_at_same_time =
-          0.5 * (contactWorldOri.toMatrix3() * contact.angularStiffness * Vk2);
+          0.5 * contact.angularStiffness * J_oriDiff * worldContactRestOri.transpose();
 
       A.block<sizeTorqueTangent, sizeOriTangent>(contactTorqueIndexTangent(i), oriIndexTangent()) =
           J_contactTorque_R_at_same_time;
       A.block<sizeTorqueTangent, sizeAngVelTangent>(contactTorqueIndexTangent(i), angVelIndexTangent()) =
           J_contactTorque_R_at_same_time * J_R_omega + J_contactTorque_omega_at_same_time * J_omega_omega;
-      A.block<sizeTorqueTangent, sizeForceTangent>(contactTorqueIndexTangent(i), contactOriIndexTangent(i)) =
+      A.block<sizeTorqueTangent, sizeOriTangent>(contactTorqueIndexTangent(i), contactOriIndexTangent(i)) =
           J_contactTorque_contactOri_at_same_time;
       A.block<sizeTorqueTangent, sizeForceTangent>(contactTorqueIndexTangent(i), contactForceIndexTangent(i)) =
           J_contactTorque_R_at_same_time * J_R_contactForce + J_contactTorque_omega_at_same_time * J_omega_contactForce;
       A.block<sizeTorqueTangent, sizeTorqueTangent>(contactTorqueIndexTangent(i), contactTorqueIndexTangent(i)) =
           J_contactTorque_R_at_same_time * J_R_contactTorque
           + J_contactTorque_omega_at_same_time * J_omega_contactTorque;
+
+      // Every contact wrench changes the predicted centroid state and therefore the wrench of every other contact.
+      for(Input::VectorContactConstIterator j = input_.contacts_.begin(); j != input_.contacts_.end(); ++j)
+      {
+        if(!j->isSet || j == i)
+        {
+          continue;
+        }
+
+        const Matrix3 & sourceContactOri = j->centroidContactKine.orientation.toMatrix3();
+        const Matrix3 J_linAcc_sourceForce = sourceContactOri / mass_;
+        const Matrix3 J_omegadot_sourceForce =
+            I_inv * kine::skewSymmetric(j->centroidContactKine.position()) * sourceContactOri;
+        const Matrix3 J_omegadot_sourceTorque = I_inv * sourceContactOri;
+        const Matrix3 J_pl_sourceForce = J_pl_omega_dot * J_omegadot_sourceForce + J_pl_al * J_linAcc_sourceForce;
+        const Matrix3 J_pl_sourceTorque = J_pl_omega_dot * J_omegadot_sourceTorque;
+        const Matrix3 J_R_sourceForce = J_R_omegadot * J_omegadot_sourceForce;
+        const Matrix3 J_R_sourceTorque = J_R_omegadot * J_omegadot_sourceTorque;
+        const Matrix3 J_vl_sourceForce = dt_ * J_linAcc_sourceForce;
+        const Matrix3 J_omega_sourceForce = dt_ * J_omegadot_sourceForce;
+        const Matrix3 J_omega_sourceTorque = dt_ * J_omegadot_sourceTorque;
+
+        A.block<sizeForceTangent, sizeForceTangent>(contactForceIndexTangent(i), contactForceIndexTangent(j)) =
+            J_contactForce_pl_at_same_time * J_pl_sourceForce + J_contactForce_R_at_same_time * J_R_sourceForce
+            + J_contactForce_vl_at_same_time * J_vl_sourceForce
+            + J_contactForce_omega_at_same_time * J_omega_sourceForce;
+        A.block<sizeForceTangent, sizeTorqueTangent>(contactForceIndexTangent(i), contactTorqueIndexTangent(j)) =
+            J_contactForce_pl_at_same_time * J_pl_sourceTorque + J_contactForce_R_at_same_time * J_R_sourceTorque
+            + J_contactForce_omega_at_same_time * J_omega_sourceTorque;
+        A.block<sizeTorqueTangent, sizeForceTangent>(contactTorqueIndexTangent(i), contactForceIndexTangent(j)) =
+            J_contactTorque_R_at_same_time * J_R_sourceForce + J_contactTorque_omega_at_same_time * J_omega_sourceForce;
+        A.block<sizeTorqueTangent, sizeTorqueTangent>(contactTorqueIndexTangent(i), contactTorqueIndexTangent(j)) =
+            J_contactTorque_R_at_same_time * J_R_sourceTorque
+            + J_contactTorque_omega_at_same_time * J_omega_sourceTorque;
+      }
 
       if(withUnmodeledWrench_)
       {
@@ -2371,7 +2330,7 @@ Matrix KineticsObserver::computeCMatrix()
 
       Matrix3 oriCentroidToImu = imu.centroidImuKinematics.orientation.toMatrix3().transpose();
 
-      C.block<sizeAcceleroSignal, sizeAngVelTangent>(imu.measIndex, angVelIndexTangent()) =
+      C.block<sizeAcceleroSignal, sizeAngVelTangent>(imu.measIndexTangent, angVelIndexTangent()) =
           -kine::skewSymmetric(
               (oriCentroidToImu * predictedWorldCentroidStateAngVel).cross(imu.centroidImuKinematics.position()))
               * oriCentroidToImu
@@ -2383,36 +2342,39 @@ Matrix KineticsObserver::computeCMatrix()
                       - kine::skewSymmetric(predictedWorldCentroidStateAngVel) * I_() + kine::skewSymmetric(sigma_())))
           - 2 * kine::skewSymmetric(imu.centroidImuKinematics.linVel()) * oriCentroidToImu;
 
-      C.block<sizeAcceleroSignal, sizeForce>(imu.measIndex, unmodeledForceIndexTangent()) =
-          1.0 / mass_ * oriCentroidToImu;
+      if(withUnmodeledWrench_)
+      {
+        C.block<sizeAcceleroSignal, sizeForce>(imu.measIndexTangent, unmodeledForceIndexTangent()) =
+            1.0 / mass_ * oriCentroidToImu;
 
-      C.block<sizeAcceleroSignal, sizeTorque>(imu.measIndex, unmodeledTorqueIndexTangent()) =
-          -kine::skewSymmetric(imu.centroidImuKinematics.position()) * oriCentroidToImu * Iinv;
+        C.block<sizeAcceleroSignal, sizeTorque>(imu.measIndexTangent, unmodeledTorqueIndexTangent()) =
+            -kine::skewSymmetric(imu.centroidImuKinematics.position()) * oriCentroidToImu * Iinv;
+      }
 
       for(Input::VectorContactConstIterator i = input_.contacts_.begin(); i != input_.contacts_.end(); ++i)
       {
         const Input::Contact & contact = *i;
         if(contact.isSet)
         {
-          C.block<sizeAcceleroSignal, sizeForceTangent>(imu.measIndex, contactForceIndexTangent(i)) =
+          C.block<sizeAcceleroSignal, sizeForceTangent>(imu.measIndexTangent, contactForceIndexTangent(i)) =
               oriCentroidToImu * 1.0 / mass_ * contact.centroidContactKine.orientation.toMatrix3()
               - kine::skewSymmetric(imu.centroidImuKinematics.position()) * oriCentroidToImu * Iinv
                     * kine::skewSymmetric(contact.centroidContactKine.position())
                     * contact.centroidContactKine.orientation.toMatrix3();
 
-          C.block<sizeAcceleroSignal, sizeTorqueTangent>(imu.measIndex, contactTorqueIndexTangent(i)) =
+          C.block<sizeAcceleroSignal, sizeTorqueTangent>(imu.measIndexTangent, contactTorqueIndexTangent(i)) =
               -kine::skewSymmetric(imu.centroidImuKinematics.position()) * oriCentroidToImu * Iinv
               * contact.centroidContactKine.orientation.toMatrix3();
         }
       }
 
       /// gyrometer
-      C.block<sizeGyroSignal, sizeAngVelTangent>(imu.measIndex + sizeAcceleroSignal, angVelIndexTangent()) =
+      C.block<sizeGyroSignal, sizeAngVelTangent>(imu.measIndexTangent + sizeAcceleroSignal, angVelIndexTangent()) =
           oriCentroidToImu;
 
       if(withGyroBias_)
       {
-        C.block<sizeGyroSignal, sizeAngVelTangent>(imu.measIndex + sizeAcceleroSignal, gyroBiasIndexTangent(i)) =
+        C.block<sizeGyroSignal, sizeAngVelTangent>(imu.measIndexTangent + sizeAcceleroSignal, gyroBiasIndexTangent(i)) =
             Matrix3::Identity();
       }
     }
@@ -2424,23 +2386,27 @@ Matrix KineticsObserver::computeCMatrix()
 
     if(contact.withRealSensor)
     {
-      C.block<sizeForceTangent, sizeForceTangent>(contact.measIndex, contactForceIndexTangent(i)) = Matrix3::Identity();
-      C.block<sizeTorqueTangent, sizeTorqueTangent>(contact.measIndex + sizeForceTangent,
+      C.block<sizeForceTangent, sizeForceTangent>(contact.measIndexTangent, contactForceIndexTangent(i)) =
+          Matrix3::Identity();
+      C.block<sizeTorqueTangent, sizeTorqueTangent>(contact.measIndexTangent + sizeForceTangent,
                                                     contactTorqueIndexTangent(i)) = Matrix3::Identity();
     }
   }
 
   if(input_.absPoseSensor_.time == k_data_)
   {
-    C.block<sizePosTangent, sizePosTangent>(input_.absPoseSensor_.measIndex, posIndexTangent()) =
-        predictedWorldCentroidStateOri.toMatrix3();
-    C.block<sizeOriTangent, sizeOriTangent>(input_.absPoseSensor_.measIndex + sizePosTangent, oriIndexTangent()) =
-        Matrix3::Identity();
+    const Matrix3 & predictedOri = predictedWorldCentroidStateOri.toMatrix3();
+    C.block<sizePosTangent, sizePosTangent>(input_.absPoseSensor_.measIndexTangent, posIndexTangent()) = predictedOri;
+    C.block<sizePosTangent, sizeOriTangent>(input_.absPoseSensor_.measIndexTangent, oriIndexTangent()) =
+        -kine::skewSymmetric(predictedOri * statePrediction.segment<sizePos>(posIndex()));
+    C.block<sizeOriTangent, sizeOriTangent>(input_.absPoseSensor_.measIndexTangent + sizePosTangent,
+                                            oriIndexTangent()) = Matrix3::Identity();
   }
 
   if(input_.absOriSensor_.time == k_data_)
   {
-    C.block<sizeOriTangent, sizeOriTangent>(input_.absOriSensor_.measIndex, oriIndexTangent()) = Matrix3::Identity();
+    C.block<sizeOriTangent, sizeOriTangent>(input_.absOriSensor_.measIndexTangent, oriIndexTangent()) =
+        Matrix3::Identity();
   }
 
   return C;
@@ -2619,16 +2585,18 @@ void KineticsObserver::computeContactWrench_(const Input::Contact & contact,
   Kinematics worldFkContactPose;
   worldFkContactPose.setToProductNoAlias(worldCentroidStateKinematics, centroidContactKine);
 
-  contactWrench.segment(0, 3) =
-      -(worldFkContactPose.orientation.toMatrix3().transpose()
-        * (contact.linearStiffness * (worldFkContactPose.position() - worldRestContactPose.position())
-           + contact.linearDamping * worldFkContactPose.linVel()));
+  const Vector3 posDiff = worldFkContactPose.orientation.toMatrix3().transpose()
+                          * (worldFkContactPose.position() - worldRestContactPose.position());
+  const Vector3 linVelDiff = worldFkContactPose.orientation.toMatrix3().transpose() * worldFkContactPose.linVel();
+  const Matrix3 oriDiff =
+      worldRestContactPose.orientation.toMatrix3().transpose() * worldFkContactPose.orientation.toMatrix3();
+  const Vector3 angVelDiff = worldFkContactPose.orientation.toMatrix3().transpose() * worldFkContactPose.angVel();
 
-  Matrix R = worldFkContactPose.orientation.toMatrix3() * worldRestContactPose.orientation.toMatrix3().transpose();
+  contactWrench.segment(0, 3) = -contact.linearStiffness * posDiff - contact.linearDamping * linVelDiff;
+
   contactWrench.segment(3, 3) =
-      -worldFkContactPose.orientation.toMatrix3().transpose()
-      * (0.5 * contact.angularStiffness * kine::skewSymmetricToRotationVector(R - R.transpose())
-         + contact.angularDamping * worldFkContactPose.angVel());
+      -0.5 * contact.angularStiffness * kine::skewSymmetricToRotationVector(oriDiff - oriDiff.transpose())
+      - contact.angularDamping * angVelDiff;
 }
 
 void KineticsObserver::computeContactForces_(LocalKinematics & worldCentroidStateKinematics,
@@ -2646,27 +2614,16 @@ void KineticsObserver::computeContactForces_(LocalKinematics & worldCentroidStat
 
       // the kinematics of the contact in the centroid's frame, expressed in the centroid's frame
       Kinematics & centroidContactKine = contact.centroidContactKine;
-      // the kinematics of the contact in the world frame, expressed in the world frame
-      Kinematics worldFkContactPose;
       // the rest kinematics of the contact in the world frame, expressed in the world frame
       Kinematics & worldRestContactPose = contact.worldRestPose;
 
-      worldFkContactPose.setToProductNoAlias(Kinematics(worldCentroidStateKinematics), centroidContactKine);
+      Kinematics globalWorldCentroidStateKinematics(worldCentroidStateKinematics);
+      Vector6 contactWrench;
+      computeContactWrench_(contact, globalWorldCentroidStateKinematics, worldRestContactPose, contactWrench);
 
-      Vector3 centroidContactForce =
-          worldCentroidStateKinematics.orientation.toMatrix3().transpose()
-          * (contact.linearStiffness * (worldRestContactPose.position() - worldFkContactPose.position())
-             - contact.linearDamping * worldFkContactPose.linVel());
-      contactForce += centroidContactForce;
-
-      Vector3 centroidContactTorque = worldCentroidStateKinematics.orientation.toMatrix3().transpose()
-                                      * (-0.5 * contact.angularStiffness
-                                             * (worldFkContactPose.orientation.toQuaternion()
-                                                * worldRestContactPose.orientation.toQuaternion().inverse())
-                                                   .vec()
-                                         - contact.angularDamping * worldFkContactPose.angVel());
-
-      contactTorque += centroidContactTorque + centroidContactKine.position().cross(centroidContactForce);
+      const Vector3 centroidContactForce = centroidContactKine.orientation * contactWrench.head<3>();
+      const Vector3 centroidContactTorque = centroidContactKine.orientation * contactWrench.tail<3>();
+      addContactWrench_(centroidContactKine, centroidContactForce, centroidContactTorque, contactForce, contactTorque);
     }
   }
 }
@@ -2767,30 +2724,33 @@ void KineticsObserver::measurementDifference(const Vector & measureVector1,
   difference.resize(measurementTangentSize_);
 
   Index currentMeasurementSize = sizeIMUSignal * currentIMUSensorNumber_ + sizeWrench * numberOfContactRealSensors_;
+  Index currentMeasurementTangentSize = currentMeasurementSize;
 
-  difference.segment(0, currentMeasurementSize).noalias() =
+  difference.segment(0, currentMeasurementTangentSize).noalias() =
       measureVector1.segment(0, currentMeasurementSize) - measureVector2.segment(0, currentMeasurementSize);
 
   if(input_.absPoseSensor_.time == k_data_)
   {
 
-    difference.segment<sizePos>(currentMeasurementSize).noalias() =
+    difference.segment<sizePosTangent>(currentMeasurementTangentSize).noalias() =
         measureVector1.segment<sizePos>(currentMeasurementSize)
         - measureVector2.segment<sizePos>(currentMeasurementSize);
 
     currentMeasurementSize += sizePos;
+    currentMeasurementTangentSize += sizePosTangent;
 
     o1.fromVector4(measureVector1.segment<sizeOri>(currentMeasurementSize));
     o2.fromVector4(measureVector2.segment<sizeOri>(currentMeasurementSize));
-    difference.segment<sizeOriTangent>(currentMeasurementSize) = o2.differentiate(o1);
+    difference.segment<sizeOriTangent>(currentMeasurementTangentSize) = o2.differentiate(o1);
 
     currentMeasurementSize += sizeOri;
+    currentMeasurementTangentSize += sizeOriTangent;
   }
   if(input_.absOriSensor_.time == k_data_)
   {
     o1.fromVector4(measureVector1.segment<sizeOri>(currentMeasurementSize));
     o2.fromVector4(measureVector2.segment<sizeOri>(currentMeasurementSize));
-    difference.segment<sizeOriTangent>(currentMeasurementSize) = o2.differentiate(o1);
+    difference.segment<sizeOriTangent>(currentMeasurementTangentSize) = o2.differentiate(o1);
   }
 }
 

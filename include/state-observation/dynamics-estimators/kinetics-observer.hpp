@@ -115,17 +115,17 @@ public:
   /// @param b
   void setWithGyroBias(bool b = true);
 
-  /// @brief Set if the damping component of the visco-elastic contact force must be used in the annalytical A matrix.
-  ///
-  /// @param b
-  void setWithDampingInMatrixA(bool b = true);
-
   /// @brief Set if the process covariance matrix associated with the contact rest poses must be adapted such that the
   /// process variance on the average pose is zero.
   ///
   /// @param b
   void setWithAdaptativeContactProcessCov(bool b = true);
 
+protected:
+  /// @brief Weights of the set contacts in the constrained process covariance computation.
+  Eigen::VectorXd contactLoadWeights_(Index nbContacts) const;
+
+public:
   /// @brief Set the total mass of the robot. This can be changed online
   ///
   /// @return sets
@@ -274,6 +274,25 @@ public:
   // ///////////////////////////////////////////////////////////
   /// @{
 
+  /// @brief Removes the contact flexibility from the contact kinematics to obtain the contact rest pose.
+  /// @param contactForceMeas force measurement at the contact
+  /// @param contactTorqueMeas torque measurement at the contact
+  /// @param linStiffness linear stiffness of the contact viscoelastic model
+  /// @param linDamping linear damping of the contact viscoelastic model
+  /// @param angStiffness angular stiffness of the contact viscoelastic model
+  /// @param angDamping angular damping of the contact viscoelastic model
+  /// @param flatOdometry Indicates if the odometry is performed on flat ground. The contact rest height is then zero.
+  /// @param worldContactKine Kinematics of the contact in the world, affected by the flexibility, replaced by the rest
+  /// pose.
+  void getOdometryWorldContactRest(const Vector3 & contactForceMeas,
+                                   const Vector3 & contactTorqueMeas,
+                                   const Matrix3 & linStiffness,
+                                   const Matrix3 & linDamping,
+                                   const Matrix3 & angStiffness,
+                                   const Matrix3 & angDamping,
+                                   bool flatOdometry,
+                                   Kinematics & worldContactKine);
+
   /// @brief Set a new contact with the environment
   /// @details Version for contacts with a force sensor, when performing odometry. The rest pose is corrected by
   /// removing the contact flexibility contribution.
@@ -300,7 +319,7 @@ public:
   /// @param contactForceMeas force measurement at the contact
   /// @param contactTorqueMeas torque measurement at the contact
   /// @return int the id number of the contact just added (returns contactNumber if it is positive)
-  Index addContact(Kinematics & worldContactKine,
+  Index addContact(const Kinematics & worldContactKine,
                    const Matrix12 & initialCovarianceMatrix,
                    const Matrix12 & processCovarianceMatrix,
                    Index contactNumber,
@@ -501,6 +520,11 @@ public:
   /// @param torque
   void setAdditionalWrench(const Vector3 & force, const Vector3 & torque);
 
+  /// @brief Set an additional wrench already expressed at the centroid.
+  /// @param force additional force expressed in the centroid frame
+  /// @param torque additional torque expressed in the centroid frame
+  void setAdditionalWrenchInCentroidFrame(const Vector3 & force, const Vector3 & torque);
+
   /// @}
 
   // ///////////////////////////////////////////////////////////
@@ -665,7 +689,7 @@ public:
   ///
   /// @param numberOfIMU number id of the IMU
   /// @param resetCovariance set if the covariance of the IMU bias should be reset
-  void setGyroBias(const Vector3 &, unsigned numberOfIMU = 1, bool resetCovariance = true);
+  void setGyroBias(const Vector3 &, unsigned numberOfIMU = 0, bool resetCovariance = true);
 
   /// @brief Set the State Unmodeled Wrench
   /// @details this modifies the current guess for external unmodeled Wrench. This is different from
@@ -1102,7 +1126,7 @@ protected:
 
       inline Vector extractFromVector(const Vector & v)
       {
-        return v.segment(size, measIndex);
+        return v.segment(measIndex, size);
       }
     };
 
@@ -1186,7 +1210,7 @@ protected:
 
     struct AbsoluteOriSensor : public Sensor
     {
-      AbsoluteOriSensor() : Sensor(sizePose) {}
+      AbsoluteOriSensor() : Sensor(sizeOri) {}
 
       Orientation ori;
       CheckedMatrix3 covMatrix;
@@ -1280,29 +1304,6 @@ protected:
   void computeContactForces_(LocalKinematics & worldCentroidStateKinematics,
                              Vector3 & contactForce,
                              Vector3 & contactTorque);
-
-  /// @brief removes the contact flexibility to obtain the contact rest pose when performing odometry.
-  /// @param contactForceMeas force measurement at the contact
-  /// @param contactTorqueMeas torque measurement at the contact
-  /// @param linearStiffness the linear stiffness of the contact viscoelastic model, if unknown, set to
-  /// Matrix3::Constant(-1) (default) to use the default one
-  /// @param linearDamping  the linear damping of the contact viscoelastic model, if unknown, set to
-  /// Matrix3::Constant(-1) (default) to use the default one
-  /// @param angularStiffness the angular stiffness of the contact viscoelastic model, if unknown, set to
-  /// Matrix3::Constant(-1) (default) to use the default one
-  /// @param angularDamping the angular damping of the contact viscoelastic model, if unknown, set to
-  /// Matrix3::Constant(-1) (default) to use the default one
-  /// @param flatOdometry Indicates if the odometry is performed on flat ground. The contact rest height is then zero.
-  /// @param worldContactKine Kinematics of the contact in the world, initially affected by the flexbility, and
-  /// corrected.
-  void getOdometryWorldContactRest_(const Vector3 & contactForceMeas,
-                                    const Vector3 & contactTorqueMeas,
-                                    const Matrix3 & linStiffness,
-                                    const Matrix3 & linDamping,
-                                    const Matrix3 & angStiffness,
-                                    const Matrix3 & angDamping,
-                                    bool flatOdometry,
-                                    Kinematics & worldContactKine);
 
   /// Sets a noise which disturbs the state dynamics
   virtual void setProcessNoise(NoiseBase *);
@@ -1461,8 +1462,6 @@ protected:
 
   Input input_;
 
-  std::set<Index> removedContacts_;
-
   Index stateSize_;
   Index stateTangentSize_;
   Index measurementSize_;
@@ -1486,7 +1485,6 @@ protected:
   bool withGyroBias_;
   bool withUnmodeledWrench_;
   bool withAccelerationEstimation_;
-  bool withDampingInMatrixA_;
   bool withAdaptativeContactProcessCov_;
 
   IndexedVector3 com_, comd_, comdd_;
@@ -1505,14 +1503,6 @@ protected:
 
   Index numberOfContactRealSensors_;
   Index currentIMUSensorNumber_;
-
-  // indicates if a contact has been added or removed since the last iteration
-  // bool contactsChanged_;
-  unsigned nb_prevContacts_ = 0;
-  // indicates if a contact's process covariance on the rest position has been modified since the last iteration
-  bool contactRestPosProcessChanged_;
-  // indicates if a contact's process covariance on the rest orientation has been modified since the last iteration
-  bool contactRestOriProcessChanged_;
 
   /// function to call before adding any measurement
   /// detects if there is a new estimation beginning and then
@@ -1619,25 +1609,31 @@ public: ///////////SIZE OF VECTORS
   ////////////DEFAULT VALUES //////
   static const double defaultMass;
 
-  static const double statePoseInitVarianceDefault;
-  static const double stateOriInitVarianceDefault;
-  static const double stateLinVelInitVarianceDefault;
-  static const double stateAngVelInitVarianceDefault;
-  static const double gyroBiasInitVarianceDefault;
-  static const double unmodeledWrenchInitVarianceDefault;
-  static const double contactForceInitVarianceDefault;
-  static const double contactTorqueInitVarianceDefault;
+  // diagonals of the default initial state covariance matrices
+  static const Vector3 statePoseInitVarianceDefault;
+  static const Vector3 stateOriInitVarianceDefault;
+  static const Vector3 stateLinVelInitVarianceDefault;
+  static const Vector3 stateAngVelInitVarianceDefault;
+  static const Vector3 gyroBiasInitVarianceDefault;
+  static const Vector3 unmodeledForceInitVarianceDefault;
+  static const Vector3 unmodeledTorqueInitVarianceDefault;
+  static const Vector3 contactPositionInitVarianceDefault;
+  static const Vector3 contactOrientationInitVarianceDefault;
+  static const Vector3 contactForceInitVarianceDefault;
+  static const Vector3 contactTorqueInitVarianceDefault;
 
-  static const double statePoseProcessVarianceDefault;
-  static const double stateOriProcessVarianceDefault;
-  static const double stateLinVelProcessVarianceDefault;
-  static const double stateAngVelProcessVarianceDefault;
-  static const double gyroBiasProcessVarianceDefault;
-  static const double unmodeledWrenchProcessVarianceDefault;
-  static const double contactPositionProcessVarianceDefault;
-  static const double contactOrientationProcessVarianceDefault;
-  static const double contactForceProcessVarianceDefault;
-  static const double contactTorqueProcessVarianceDefault;
+  // diagonals of the default process covariance matrices
+  static const Vector3 statePoseProcessVarianceDefault;
+  static const Vector3 stateOriProcessVarianceDefault;
+  static const Vector3 stateLinVelProcessVarianceDefault;
+  static const Vector3 stateAngVelProcessVarianceDefault;
+  static const Vector3 gyroBiasProcessVarianceDefault;
+  static const Vector3 unmodeledForceProcessVarianceDefault;
+  static const Vector3 unmodeledTorqueProcessVarianceDefault;
+  static const Vector3 contactPositionProcessVarianceDefault;
+  static const Vector3 contactOrientationProcessVarianceDefault;
+  static const Vector3 contactForceProcessVarianceDefault;
+  static const Vector3 contactTorqueProcessVarianceDefault;
 
   static const double acceleroVarianceDefault;
   static const double gyroVarianceDefault;
@@ -1692,14 +1688,6 @@ protected:
 
   Matrix12 stateKinematicsInitCovMat_;
   Matrix12 stateKinematicsProcessCovMat_;
-
-  // contains the M matrices for each possible number of contacts. The M matrix allows to associate a process covariance
-  // to the contact rest position while ensuring that their average position is associated with a zero covariance. In a
-  // simpler way, it allows the contacts rest position to move slightly over time, but we don't allow their average to
-  // move, thus preventing drift.
-  std::vector<Eigen::MatrixXd> m_matrices_;
-  // similar to m_matrices, but for the process on the rest orientation of the contacts.
-  std::vector<Eigen::MatrixXd> m_prime_matrices_;
 
   /// default derivation steps
   static const double defaultdx;
